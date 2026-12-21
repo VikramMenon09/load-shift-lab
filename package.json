@@ -1,0 +1,17 @@
+{
+  "name": "load-shift-lab",
+  "version": "0.1.0",
+  "description": "Compare the added electricity cost and attributed emissions of moving one flexible job.",
+  "private": true,
+  "license": "MIT",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node cli.js",
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/model.js && node --check src/files.js && node --check src/app.js && node --check cli.js && node --check scripts/standalone.js",
+    "standalone": "node scripts/standalone.js"
+  }
+}

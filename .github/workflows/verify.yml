@@ -1,0 +1,30 @@
+name: Verify Load Shift Lab
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    strategy:
+      matrix:
+        node: [22, 24]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Check syntax
+        run: npm run check
+      - name: Test model, files and offline build
+        run: npm test
+      - name: Run both entry points
+        run: |
+          node cli.js examples/shift.json > "$RUNNER_TEMP/analysis.json"
+          node cli.js --csv examples/shift.json > "$RUNNER_TEMP/results.csv"
+          npm run standalone
+          test -s load-shift-lab.html
+          test -s "$RUNNER_TEMP/analysis.json"
+          test -s "$RUNNER_TEMP/results.csv"
