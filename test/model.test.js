@@ -216,3 +216,11 @@ test("the price sign is reserved for a genuinely negative rate", () => {
   input.hours[1].usd_per_kwh = "-0.001";
   assert.equal(compare(input).rows[0].energy_usd, "1.19");
 });
+
+test("a missing hour record fails without invoking an accessor", () => {
+  const input = overnight();
+  input.hours[1] = null;
+  rejectsField(input, "hours[1]");
+  Object.defineProperty(input.hours, 1, { get() { throw new Error("unexpected read"); } });
+  rejectsField(input, "hours[1]");
+});

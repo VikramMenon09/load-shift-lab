@@ -4,7 +4,7 @@ Start with [shift.json](../examples/shift.json). Import **inputs** using the bro
 
 ## Scenario
 
-Supply exactly one UTF-8 JSON object without a byte order mark, at most 128 KiB. Every key is required. Duplicate or extra keys, missing values and nulls fail validation. All numbers in the input are **strings** with a leading digit, at most three digits after a decimal point, no exponent, separators, padding, plus signs or redundant leading zeroes. Only a strictly negative energy price may have a minus sign. Write zero as `"0"` or an unsigned decimal such as `"0.00"`. The form trims surrounding spaces on manual edits. Imported fields must already be unpadded.
+Supply exactly one UTF-8 JSON object without a byte order mark, at most 128 KiB. Every key is required. Duplicate or extra keys, missing values and nulls fail validation. All numbers in the input are **strings**. Include a digit before the decimal point and at most three after it. Omit exponents, separators, padding, plus signs and redundant leading zeroes. Only a strictly negative energy price may have a minus sign. Write zero as `"0"` or an unsigned decimal such as `"0.00"`. The form trims surrounding spaces on manual edits. Imported fields must already be unpadded.
 
 | Key | Meaning |
 | --- | --- |
@@ -33,7 +33,7 @@ These limits bound the calculation. They do not describe typical rates or loads.
 
 - **Save inputs** preserves all profile fields and the current settings as reusable JSON. Decimal strings keep the precision you entered. The file normalizes JSON whitespace and escaping.
 - **Analysis JSON** contains the model name, version, scope, units, `input`, the no-job `baseline_peak_kw`, fixed `job_kwh` and chronological `rows`. Each row reports start and exclusive end, resulting peak, energy and demand charges, added cost, attributed emissions and differences. Computed values are decimal strings. The three flags `lowest_cost`, `lowest_emissions` and `efficient` are booleans. To rerun an analysis, import the value of `input` by itself.
-- **CSV** has one row per feasible start. Headers identify USD, kW, kWh, kg CO₂e and UTC. Each row repeats the scope label, source note, recording timestamp, first and last hour starts, version and job assumptions. The source text has a fixed “Source — ” prefix. Use a CSV parser that honors double quotes. Spreadsheet programs may round long values. Keep the inputs or analysis JSON for the complete hourly evidence.
+- **CSV** has one row per feasible start. Headers identify USD, kW, kWh, kg CO₂e and UTC. Each row repeats the data label, source note, recording timestamp, first and last hour starts, version and job assumptions. The source text has a fixed “Source — ” prefix. Use a CSV parser that honors double quotes. Spreadsheet programs may round long values. Keep the inputs or analysis JSON for the complete hourly evidence.
 
 The browser adds a UTF-8 byte order mark to CSV downloads for [spreadsheet compatibility](https://support.microsoft.com/en-us/excel/opening-csv-utf-8-files-correctly-in-excel). The command writes the same CSV without that marker. Decode with `utf-8-sig` in Python to read either version.
 

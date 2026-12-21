@@ -141,7 +141,7 @@
 
   function edit() {
     generation++;
-    notice(reading ? "Import canceled to keep your latest edits." : "");
+    const messages = reading ? ["Import canceled."] : [];
     reading = false;
     const values = Object.fromEntries(fields.map(key => [key, $(key).value.trim()]));
     const hours = original.hours;
@@ -156,7 +156,7 @@
     text("error", "");
     try {
       report = compare({ ...original, ...values, reference_utc: newRef });
-      if (newRef !== reference) notice("The previous start no longer fits. The first hour is now the reference.");
+      if (newRef !== reference) messages.push("The previous start no longer fits. The first hour is now the reference.");
       reference = newRef;
     } catch (error) {
       report = null;
@@ -174,11 +174,12 @@
       text("error", (explanations[field] ?? error.message) +
         (field === "duration_hours" ? "" : " Use plain numbers with up to three decimal places."));
     }
+    notice(messages.join(" "));
     for (const id of ["csv", "save", "report"]) $(id).disabled = !report;
     $("results").hidden = $("ledger").hidden = !report;
     $("invalid").hidden = !!report;
     if (report) render();
-    queueFeedback();
+    if (generation > 1) queueFeedback();
   }
 
   function load(input, example) {

@@ -49,11 +49,19 @@ test("parser distinguishes literal text from repeated names at both object level
     raw.replace('"job_kw":', '"job_kw":"4","job_kw":'),
     raw.replace('"base_kw":', '"base_\\u006bw" : "1","base_kw":'),
     raw.replace('"hours":', '"hours": [], "hours":'),
+    raw.replace('"job_kw":"2.500"', '"job_kw":"5","job_kw":"0"'),
+    raw.replace('"hours":', '"hours":[{"x":[{"a":1}]}],"hours":'),
+    raw.replace('"source":', '"source":null,"source":'),
   ]) {
     assert.throws(() => files.parse(text), /duplicate/i);
   }
   assert.throws(() => files.parse(raw.slice(0, -1)), /JSON/i);
   assert.throws(() => files.parse(files.decode(Buffer.from("\uFEFF" + raw))), /JSON/i);
+});
+
+test("a malformed deeply nested file fails without recursive key traversal", () => {
+  const deep = "[".repeat(10000) + "null" + "]".repeat(10000);
+  assert.throws(() => files.parse(deep), { name: "TypeError", message: /^scenario:/ });
 });
 
 test("byte limits count UTF-8 bytes, allow the exact boundary and reject damaged input", () => {

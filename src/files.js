@@ -27,21 +27,27 @@
     } catch {
       throw new Error("Expected a JSON scenario in UTF-8 without a byte order mark.");
     }
-    if (input?.model === "load-shift-lab" && input.input) {
-      throw new Error("This is an analysis. Import the file from Save inputs or extract its input object.");
-    }
-
     // JSON.parse keeps the last value of a repeated key. Match complete string
     // tokens, including escapes, so a colon inside a source note is harmless.
     let keyCount = 0;
     for (const token of text.matchAll(/"(?:\\.|[^"\\])*"\s*(:?)/g)) {
       if (token[1]) keyCount++;
     }
-    const report = compare(input);
-    const distinctKeys = Object.keys(input).length +
-      input.hours.reduce((count, hour) => count + Object.keys(hour).length, 0);
+    // Check before model validation so a duplicate whose final value is
+    // invalid is still reported as a duplicate. Avoid recursion on bad files.
+    let distinctKeys = 0;
+    const pending = [input];
+    while (pending.length) {
+      const item = pending.pop();
+      if (item === null || typeof item !== "object") continue;
+      if (!Array.isArray(item)) distinctKeys += Object.keys(item).length;
+      for (const child of Object.values(item)) pending.push(child);
+    }
     if (keyCount !== distinctKeys) throw new Error("Remove duplicate JSON keys.");
-    return report;
+    if (input?.model === "load-shift-lab" && input.input) {
+      throw new Error("This is an analysis. Import the file from Save inputs or extract its input object.");
+    }
+    return compare(input);
   }
 
   function asJSON(document) {
