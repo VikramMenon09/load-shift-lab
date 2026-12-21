@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Load Shift Lab · Electricity scheduling</title>
+  <meta name="description" content="Compare the added cost and attributed electricity emissions of running one flexible job at different times.">
+  <link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<a class="skip" href="#settings">Skip to job settings</a>
+<header class="wrap">
+  <a class="brand" href="#top" aria-label="Load Shift Lab home">
+    <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+      <path stroke="currentColor" stroke-width="4.5" stroke-linecap="round" d="M4 19v10m7-21v21m7-25v25m7-18v18m7-10v10"/>
+    </svg>Load Shift Lab
+  </a>
+  <nav aria-label="Scenario">
+    <a href="#method" id="method-link">Method</a>
+    <button class="plain" id="import" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6"/></svg>Import JSON</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </nav>
+</header>
+<main class="wrap" id="top">
+  <div class="intro">
+    <div>
+      <div class="eyebrow"><span id="kind">Scenario</span><span id="dates"></span></div>
+      <h1>When should the job run?</h1>
+      <p>Compare the cost and attributed emissions of the same job at different start times.</p>
+    </div>
+    <button class="primary" id="csv" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download CSV</button>
+  </div>
+  <p id="notice" role="status" aria-live="polite"></p>
+  <noscript>Open this file in a browser with JavaScript enabled to compare start times.</noscript>
+  <div class="workspace">
+    <section class="controls" aria-labelledby="settings">
+      <div class="section-head">
+        <h2 id="settings" tabindex="-1">Job settings</h2>
+        <button class="text" id="reset" type="button">Reset</button>
+      </div>
+      <form id="form" novalidate autocomplete="off">
+        <label>Power <span class="field"><input id="job_kw" type="text" inputmode="decimal" maxlength="16" required><span>kW</span></span></label>
+        <label>Run length <span class="field"><input id="duration_hours" type="text" inputmode="numeric" maxlength="6" required><span>hours</span></span></label>
+        <label>Peak outside this window <span class="field"><input id="outside_peak_kw" type="text" inputmode="decimal" maxlength="16" required aria-describedby="peak-note"><span>kW</span></span></label>
+        <label>Demand charge <span class="field"><input id="demand_usd_per_kw" type="text" inputmode="decimal" maxlength="16" required aria-describedby="peak-note"><span>$/kW</span></span></label>
+      </form>
+      <p id="peak-note" class="note">The demand charge applies once to any increase in the billing period’s peak.</p>
+      <p id="error"></p>
+      <p class="sr-only" id="feedback" role="status" aria-atomic="true"></p>
+      <div class="file-actions">
+        <button type="button" class="plain" id="save" disabled>Save inputs</button>
+        <button type="button" class="text" id="example" hidden>Use example</button>
+      </div>
+    </section>
+    <section id="results" aria-label="Start time comparison" hidden>
+      <div class="highlights">
+        <div class="best cost"><span>Lowest cost</span><p id="best-cost"></p></div>
+        <div class="best emissions"><span>Lowest attributed emissions</span><p id="best-emissions"></p></div>
+      </div>
+      <div class="toolbar">
+        <p id="job-summary"></p>
+        <div role="group" aria-label="Chart values" class="switch">
+          <button type="button" id="totals" aria-pressed="true">Totals</button>
+          <button type="button" id="changes" aria-pressed="false">Differences</button>
+        </div>
+      </div>
+      <div id="chart" role="region" aria-label="Start times">
+      <table id="starts" aria-describedby="chart-help">
+        <caption class="sr-only">Hourly start options. Choose one as the reference.</caption>
+        <thead><tr><th scope="col">Start <span>UTC</span></th><th scope="col" id="cost-head">Cost <span>USD</span></th><th scope="col" id="emissions-head">Emissions <span>kg CO₂e</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      </div>
+      <p class="note" id="chart-help"></p>
+      <div class="detail" id="selection"></div>
+    </section>
+    <p id="invalid" hidden>Correct the highlighted setting to compare start times and download results.</p>
+  </div>
+  <section class="evidence" aria-label="Evidence and method">
+    <details id="profile">
+      <summary>Hourly inputs and source</summary>
+      <p id="source"></p>
+      <p id="recorded"></p>
+      <p>To use a different profile, save the inputs, edit the JSON and import it here. Include one complete row per consecutive UTC hour in a single billing period. Use decimal strings with up to three decimal places. Files stay in this browser tab.</p>
+      <div class="scroll" role="region" aria-label="Hourly inputs, scroll for more columns" tabindex="0">
+        <table><caption class="sr-only">Inputs by UTC hour</caption><thead><tr><th scope="col">Hour UTC</th><th scope="col">Base demand (kW)</th><th scope="col">Price ($/kWh)</th><th scope="col">Grid factor (g CO₂e/kWh)</th></tr></thead><tbody id="raw"></tbody></table>
+      </div>
+    </details>
+    <details id="ledger">
+      <summary>Full results and trade-offs</summary>
+      <p>Each row is a separate run. A start is efficient if no other start improves cost or attributed emissions without making the other measure worse. Equal outcomes keep their ties.</p>
+      <p>Differences subtract the selected reference. All dollar figures are USD. The table keeps exact calculated values.</p>
+      <div class="scroll" role="region" tabindex="0" aria-label="Complete results, scroll for more columns">
+        <table><caption class="sr-only">All feasible schedules</caption>
+          <thead><tr><th scope="col">Start UTC</th><th scope="col">End UTC</th><th scope="col">Peak kW</th><th scope="col">Energy $</th><th scope="col">Demand $</th><th scope="col">Total $</th><th scope="col">kg CO₂e</th><th scope="col">Δ USD</th><th scope="col">Δ kg CO₂e</th><th scope="col">Efficient</th></tr></thead>
+          <tbody id="full"></tbody>
+        </table>
+      </div>
+      <button class="plain" id="report" type="button" disabled>Download analysis JSON</button>
+    </details>
+    <details id="method">
+      <summary>How the model works</summary>
+      <p>Each start runs one job at constant power for consecutive whole hours. Every start uses the same energy. For each hour, multiply the job’s kWh by that hour’s price and average grid factor. Sum each series and divide grams of CO₂e by 1,000 for kilograms.</p>
+      <p>The original peak is the highest base demand in the table or the peak outside the window, whichever is greater. Recalculate after adding the job. Multiply the peak increase by the demand rate and add it to the job’s energy charge.</p>
+      <p>All starts must fit in the supplied hours. The model assumes one unrestricted scheduling window within a single billing period. It excludes startup energy, subhourly demand, multiple demand bands, fees and taxes. Results describe one hypothetical job. Differences in attributed emissions do not establish avoided grid emissions.</p>
+    </details>
+  </section>
+</main>
+<footer class="wrap"><span>Load Shift Lab · v<span id="version"></span></span><span>Local calculations · UTC · USD</span></footer>
+<script type="application/json" id="sample">
+{
+  "data_kind": "hypothetical",
+  "source": "Load Shift Lab · invented eight-hour workshop profile, version 1. No observed tariff, meter or grid data.",
+  "recorded_at_utc": "2026-12-21T04:00Z",
+  "job_kw": "20",
+  "duration_hours": "2",
+  "outside_peak_kw": "100",
+  "demand_usd_per_kw": "4",
+  "reference_utc": "2026-12-01T08:00Z",
+  "hours": [
+    {
+      "utc": "2026-12-01T08:00Z",
+      "base_kw": "90",
+      "usd_per_kwh": "0.22",
+      "g_co2e_per_kwh": "480"
+    },
+    {
+      "utc": "2026-12-01T09:00Z",
+      "base_kw": "86",
+      "usd_per_kwh": "0.18",
+      "g_co2e_per_kwh": "420"
+    },
+    {
+      "utc": "2026-12-01T10:00Z",
+      "base_kw": "72",
+      "usd_per_kwh": "0.10",
+      "g_co2e_per_kwh": "500"
+    },
+    {
+      "utc": "2026-12-01T11:00Z",
+      "base_kw": "75",
+      "usd_per_kwh": "0.09",
+      "g_co2e_per_kwh": "520"
+    },
+    {
+      "utc": "2026-12-01T12:00Z",
+      "base_kw": "76",
+      "usd_per_kwh": "0.14",
+      "g_co2e_per_kwh": "280"
+    },
+    {
+      "utc": "2026-12-01T13:00Z",
+      "base_kw": "82",
+      "usd_per_kwh": "0.18",
+      "g_co2e_per_kwh": "180"
+    },
+    {
+      "utc": "2026-12-01T14:00Z",
+      "base_kw": "86",
+      "usd_per_kwh": "0.08",
+      "g_co2e_per_kwh": "100"
+    },
+    {
+      "utc": "2026-12-01T15:00Z",
+      "base_kw": "93",
+      "usd_per_kwh": "0.07",
+      "g_co2e_per_kwh": "140"
+    }
+  ]
+}
+</script>
+<script src="src/model.js"></script>
+<script src="src/files.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
